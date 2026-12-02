@@ -307,3 +307,7 @@ html,body{background:var(--fundo)}
 .visor-km .visor:focus-within{border-color:#E1262D;box-shadow:0 0 0 3px rgba(225,38,45,.18)}
 .visor-km .km .botao{height:auto}
 .visor-km .aut{margin-top:10px}
+
+/* pergunta "km de ontem?" */
+.escolha-dia { display: grid; gap: 12px; }
+.escolha-dia p { margin: 0 0 4px; color: var(--apagado); line-height: 1.45; }

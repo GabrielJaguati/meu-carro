@@ -72,6 +72,17 @@ export const formatarKmL = (n) => (valido(n) ? numeroBR(n, 1) + ' km/l' : '—')
 const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : (a.km ?? 0) - (b.km ?? 0));
 const dataBR = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
 
+// De manhã (antes das 12h em SP), se ontem ficou sem km e hoje ainda não tem,
+// devolve a data de ontem para o app perguntar "é o km de ontem à noite?".
+export function perguntarSeEOntem(leituras, agora = new Date()) {
+  if (!leituras.length) return null;
+  const hora = Number(new Intl.DateTimeFormat('en-US', { timeZone: FUSO, hour: '2-digit', hourCycle: 'h23' }).format(agora));
+  if (hora >= 12) return null;
+  const hoje = hojeLocal(agora), ontem = somarDias(hoje, -1);
+  if (leituras.some((l) => l.data === hoje || l.data === ontem)) return null;
+  return ontem;
+}
+
 export function validarLeitura(leituras, nova) {
   if (!Number.isInteger(nova.km) || nova.km <= 0) return { ok: false, erro: 'Digite o km do painel (só números).' };
   let anterior = null, seguinte = null;

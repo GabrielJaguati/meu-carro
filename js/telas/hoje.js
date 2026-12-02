@@ -1,10 +1,10 @@
 import * as db from '../db.js';
-import { registrarTela, irPara, aviso, html } from '../app.js';
+import { registrarTela, irPara, aviso, html, abrirFolha } from '../app.js';
 import { montarGiro, PARTES } from '../carroGiro.js';
 import { abrirAbastecimento, abrirGasto } from '../formularios.js';
 import { carregar, dataLonga, precoEm, ultimaLeitura } from '../dados.js';
 import { mostrador, barra, escala } from '../painel.js';
-import { hojeLocal, somarDias, parseNumeroBR, validarLeitura, kmPorDia, kmRodados, consumoMedio, gastoEstimadoDia, periodo, formatarKm, formatarMoeda, formatarNumero, autonomia } from '../calc.js';
+import { hojeLocal, somarDias, parseNumeroBR, validarLeitura, perguntarSeEOntem, kmPorDia, kmRodados, consumoMedio, gastoEstimadoDia, periodo, formatarKm, formatarMoeda, formatarNumero, autonomia } from '../calc.js';
 
 const ACOES = {
   tanque: () => abrirAbastecimento(),
@@ -72,11 +72,36 @@ async function salvarKm(e) {
   const autTxt = el.querySelector('#aut-hoje').value.trim();
   const aut = autTxt ? parseNumeroBR(autTxt) : null;
   if (autTxt && !(aut >= 0 && aut < 1500)) { erro.textContent = 'A autonomia tem que ser os km que o painel mostra, tipo 240.'; return; }
-  const { leituras } = await carregar(); const data = hojeLocal();
+  const { leituras } = await carregar();
+  const ontem = perguntarSeEOntem(leituras);
+  const data = ontem ? await escolherDia(ontem) : hojeLocal();
+  if (!data) return;
   const v = validarLeitura(leituras.filter((l) => l.data !== data), { data, km });
   if (!v.ok) { erro.textContent = v.erro; return; }
   await db.salvar('carro_leituras', { data, km, autonomia: aut === null ? null : Math.round(aut) });
-  aviso(db.pendentes() ? 'Km salvo (envia quando tiver internet)' : 'Km salvo');
+  const quando = data === hojeLocal() ? '' : ' em ' + data.slice(8, 10) + '/' + data.slice(5, 7);
+  aviso((db.pendentes() ? 'Km salvo (envia quando tiver internet)' : 'Km salvo') + quando);
+}
+
+// De manhã, com ontem sem km: pergunta se o número é da noite anterior.
+// Resolve com a data escolhida, ou null se fechar sem escolher.
+function escolherDia(ontem) {
+  return new Promise((resolve) => {
+    const ddmm = ontem.slice(8, 10) + '/' + ontem.slice(5, 7);
+    const corpo = html(`<div class="escolha-dia">
+      <p>Ontem (${ddmm}) ficou sem km. Esse número é de ontem à noite?</p>
+      <button type="button" class="botao largo" data-d="ontem">Sim, é de ontem (${ddmm})</button>
+      <button type="button" class="botao sec largo" data-d="hoje">Não, é de hoje</button>
+    </div>`);
+    let escolhido = null;
+    const fechar = abrirFolha('Km de ontem?', corpo);
+    corpo.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-d]'); if (!b) return;
+      escolhido = b.dataset.d === 'ontem' ? ontem : hojeLocal();
+      fechar(); resolve(escolhido);
+    });
+    corpo.closest('.folha')?.previousElementSibling?.addEventListener('click', () => { if (!escolhido) resolve(null); });
+  });
 }
 
 async function atualizar() {
