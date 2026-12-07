@@ -177,9 +177,9 @@ export function autonomia({ leituras, abast, kmL, capacidade = 49 }) {
   const usarKmL = kmL > 0 ? kmL : KML_PADRAO;
   const refs = [
     ...leituras.filter((l) => l.autonomia !== null && l.autonomia !== undefined && l.autonomia >= 0)
-      .map((l) => ({ km: l.km, litros: l.autonomia / usarKmL, base: 'painel', ordem: 1 })),
-    ...abast.filter((a) => a.tanque_cheio).map((a) => ({ km: a.km, litros: capacidade, base: 'cheio', ordem: 0 })),
-  ].sort((a, b) => a.km - b.km || a.ordem - b.ordem);
+      .map((l) => ({ km: l.km, data: l.data ?? '', litros: l.autonomia / usarKmL, base: 'painel', ordem: 1 })),
+    ...abast.filter((a) => a.tanque_cheio).map((a) => ({ km: a.km, data: a.data ?? '', litros: capacidade, base: 'cheio', ordem: 0 })),
+  ].sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : a.data > b.data ? 1 : 0) || a.ordem - b.ordem); // empate no km: vale o mais recente
   if (!refs.length) return null;
   const ref = refs[refs.length - 1];
   const kmAtual = Math.max(ref.km, ...leituras.map((l) => l.km), ...abast.map((a) => a.km));

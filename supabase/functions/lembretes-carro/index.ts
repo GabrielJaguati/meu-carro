@@ -185,6 +185,17 @@ const formatarKmL = (n) => (valido(n) ? numeroBR(n, 1) + ' km/l' : '—');
 const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : (a.km ?? 0) - (b.km ?? 0));
 const dataBR = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
 
+// De manhã (antes das 12h em SP), se ontem ficou sem km e hoje ainda não tem,
+// devolve a data de ontem para o app perguntar "é o km de ontem à noite?".
+function perguntarSeEOntem(leituras, agora = new Date()) {
+  if (!leituras.length) return null;
+  const hora = Number(new Intl.DateTimeFormat('en-US', { timeZone: FUSO, hour: '2-digit', hourCycle: 'h23' }).format(agora));
+  if (hora >= 12) return null;
+  const hoje = hojeLocal(agora), ontem = somarDias(hoje, -1);
+  if (leituras.some((l) => l.data === hoje || l.data === ontem)) return null;
+  return ontem;
+}
+
 function validarLeitura(leituras, nova) {
   if (!Number.isInteger(nova.km) || nova.km <= 0) return { ok: false, erro: 'Digite o km do painel (só números).' };
   let anterior = null, seguinte = null;
@@ -279,9 +290,9 @@ function autonomia({ leituras, abast, kmL, capacidade = 49 }) {
   const usarKmL = kmL > 0 ? kmL : KML_PADRAO;
   const refs = [
     ...leituras.filter((l) => l.autonomia !== null && l.autonomia !== undefined && l.autonomia >= 0)
-      .map((l) => ({ km: l.km, litros: l.autonomia / usarKmL, base: 'painel', ordem: 1 })),
-    ...abast.filter((a) => a.tanque_cheio).map((a) => ({ km: a.km, litros: capacidade, base: 'cheio', ordem: 0 })),
-  ].sort((a, b) => a.km - b.km || a.ordem - b.ordem);
+      .map((l) => ({ km: l.km, data: l.data ?? '', litros: l.autonomia / usarKmL, base: 'painel', ordem: 1 })),
+    ...abast.filter((a) => a.tanque_cheio).map((a) => ({ km: a.km, data: a.data ?? '', litros: capacidade, base: 'cheio', ordem: 0 })),
+  ].sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : a.data > b.data ? 1 : 0) || a.ordem - b.ordem); // empate no km: vale o mais recente
   if (!refs.length) return null;
   const ref = refs[refs.length - 1];
   const kmAtual = Math.max(ref.km, ...leituras.map((l) => l.km), ...abast.map((a) => a.km));

@@ -58,3 +58,24 @@ test('deveLembrar só na janela do horário e se ainda não anotou', () => {
   assert.equal(deveLembrar('18:30', 18 * 60 + 32, true), false);  // já anotou
   assert.equal(deveLembrar(null, 0, false), false);
 });
+
+test('tanque cheio no mesmo km da autonomia do painel do dia anterior: vale o tanque cheio', () => {
+  // caso real: dia 4 anotou 81092 com 65 km no painel; dia 5 encheu o tanque no mesmo km
+  const leituras = [
+    { data: '2026-12-04', km: 81092, autonomia: 65 },
+    { data: '2026-12-05', km: 81092, autonomia: null },
+    { data: '2026-12-06', km: 81202, autonomia: null },
+  ];
+  const abast = [{ data: '2026-12-05', km: 81092, litros: 46.92, tanque_cheio: true }];
+  const r = autonomia({ leituras, abast, kmL: 11, capacidade: 49 });
+  assert.equal(r.base, 'cheio');
+  assert.equal(r.litros, 39); // 49 - 110/11
+});
+
+test('autonomia do painel anotada no mesmo dia e km do tanque cheio: vale o painel', () => {
+  const leituras = [{ data: '2026-12-05', km: 81092, autonomia: 540 }];
+  const abast = [{ data: '2026-12-05', km: 81092, litros: 46.92, tanque_cheio: true }];
+  const r = autonomia({ leituras, abast, kmL: 12, capacidade: 49 });
+  assert.equal(r.base, 'painel');
+  assert.equal(r.km, 540);
+});
