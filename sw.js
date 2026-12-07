@@ -1,5 +1,5 @@
 // Guarda a interface no aparelho pra abrir sem internet. Os dados vão pelo Supabase (com fila offline no app).
-const VERSAO = 'meu-carro-v10';
+const VERSAO = 'meu-carro-v11';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -110,7 +110,7 @@ self.addEventListener('fetch', (e) => {
   const guardar = (resp) => { if (resp.ok) { const c = resp.clone(); caches.open(VERSAO).then((k) => k.put(e.request, c)); } return resp; };
   if (codigo) {
     // rede primeiro (pega atualização na hora); sem internet, usa a cópia guardada
-    e.respondWith(fetch(e.request).then(guardar).catch(() => caches.match(e.request, { ignoreSearch: true })));
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(guardar).catch(() => caches.match(e.request, { ignoreSearch: true })));
   } else {
     e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then(guardar)));
   }
