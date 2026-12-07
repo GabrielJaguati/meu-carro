@@ -173,8 +173,14 @@ export function compararCombustivel(precoAlcool, precoGasolina, kmLAlcool, kmLGa
 // A partir dela: desconta km rodados ÷ km/l e soma os litros dos abastecimentos seguintes.
 export const KML_PADRAO = 11;
 
-export function autonomia({ leituras, abast, kmL, capacidade = 49 }) {
+// Dia com KM_DIA_ESTRADA ou mais (média entre duas anotações) conta como estrada.
+export const KM_DIA_ESTRADA = 100;
+export const KML_ESTRADA = { gasolina: 14, alcool: 10 };
+
+export function autonomia({ leituras, abast, kmL, capacidade = 49, kmLEstrada }) {
   const usarKmL = kmL > 0 ? kmL : KML_PADRAO;
+  const ultimoComb = [...abast].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.km - b.km)).at(-1)?.combustivel;
+  const estrada = Math.max(usarKmL, kmLEstrada > 0 ? kmLEstrada : ultimoComb === 'alcool' ? KML_ESTRADA.alcool : KML_ESTRADA.gasolina);
   const refs = [
     ...leituras.filter((l) => l.autonomia !== null && l.autonomia !== undefined && l.autonomia >= 0)
       .map((l) => ({ km: l.km, data: l.data ?? '', litros: l.autonomia / usarKmL, base: 'painel', ordem: 1 })),
@@ -182,13 +188,20 @@ export function autonomia({ leituras, abast, kmL, capacidade = 49 }) {
   ].sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : a.data > b.data ? 1 : 0) || a.ordem - b.ordem); // empate no km: vale o mais recente
   if (!refs.length) return null;
   const ref = refs[refs.length - 1];
-  const kmAtual = Math.max(ref.km, ...leituras.map((l) => l.km), ...abast.map((a) => a.km));
-  const eventos = abast.filter((a) => a.km > ref.km).sort((a, b) => a.km - b.km);
-  let litros = ref.litros, km = ref.km;
+  // pontos depois da referência, em ordem de km: anotações de km e abastecimentos
+  const pontos = [
+    ...leituras.filter((l) => l.km > ref.km).map((l) => ({ km: l.km, data: l.data, litros: 0 })),
+    ...abast.filter((a) => a.km > ref.km).map((a) => ({ km: a.km, data: a.data, litros: Number(a.litros) })),
+  ].sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : 1));
   const limitar = (v) => Math.min(capacidade, Math.max(0, v));
-  for (const a of eventos) { litros = limitar(litros - (a.km - km) / usarKmL + Number(a.litros)); km = a.km; }
-  litros = limitar(litros - (kmAtual - km) / usarKmL);
-  litros = Math.round(litros * 10) / 10;
+  let litros = ref.litros, km = ref.km, data = ref.data;
+  for (const p of pontos) {
+    const rodado = p.km - km;
+    const dias = data && p.data ? Math.max(1, diasEntre(data, p.data)) : 1;
+    litros = limitar(litros - rodado / (rodado / dias >= KM_DIA_ESTRADA ? estrada : usarKmL) + p.litros);
+    km = p.km; data = p.data;
+  }
+  litros = Math.round(limitar(litros) * 10) / 10;
   return { litros, km: Math.round(litros * usarKmL), base: ref.base, estimativa: !(kmL > 0) };
 }
 

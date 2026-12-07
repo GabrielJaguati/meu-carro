@@ -25,7 +25,7 @@ test('abastecimento depois da referência soma litros', () => {
 });
 
 test('tanque cheio vira referência com a capacidade', () => {
-  const leituras = [{ data: '2026-11-25', km: 81120 }];
+  const leituras = [{ data: '2026-11-26', km: 81120 }]; // 120 km em 2 dias = cidade
   const r = autonomia({ leituras, abast: [A('2026-11-24', 81000, 30, { tanque_cheio: true })], kmL: 12, capacidade: 49 });
   assert.equal(r.litros, 39);         // 49 − 120/12
   assert.equal(r.base, 'cheio');
@@ -64,7 +64,7 @@ test('tanque cheio no mesmo km da autonomia do painel do dia anterior: vale o ta
   const leituras = [
     { data: '2026-12-04', km: 81092, autonomia: 65 },
     { data: '2026-12-05', km: 81092, autonomia: null },
-    { data: '2026-12-06', km: 81202, autonomia: null },
+    { data: '2026-12-07', km: 81202, autonomia: null }, // 110 km em 2 dias = cidade
   ];
   const abast = [{ data: '2026-12-05', km: 81092, litros: 46.92, tanque_cheio: true }];
   const r = autonomia({ leituras, abast, kmL: 11, capacidade: 49 });
@@ -78,4 +78,28 @@ test('autonomia do painel anotada no mesmo dia e km do tanque cheio: vale o pain
   const r = autonomia({ leituras, abast, kmL: 12, capacidade: 49 });
   assert.equal(r.base, 'painel');
   assert.equal(r.km, 540);
+});
+
+test('dia com 100 km ou mais conta como estrada (14 km/l na gasolina): caso real da praia', () => {
+  const leituras = [
+    { data: '2026-12-04', km: 81092, autonomia: 65 },
+    { data: '2026-12-05', km: 81279 }, // 187 km no dia
+    { data: '2026-12-06', km: 81464 }, // 185 km no dia
+  ];
+  const abast = [A('2026-12-05', 81092, 46.92, { tanque_cheio: true })];
+  const r = autonomia({ leituras, abast, kmL: 8.1, capacidade: 49 });
+  assert.equal(r.litros, 22.4); // 49 − 372/14
+});
+
+test('km de vários dias sem anotar é dividido pelos dias (300 km em 5 dias = cidade)', () => {
+  const leituras = [{ data: '2026-12-01', km: 80000, autonomia: 450 }, { data: '2026-12-06', km: 80300 }];
+  const r = autonomia({ leituras, abast: [], kmL: 10, capacidade: 49 });
+  assert.equal(r.litros, 15); // 45 − 300/10
+});
+
+test('estrada no álcool usa 10 km/l', () => {
+  const leituras = [{ data: '2026-12-06', km: 81200 }];
+  const abast = [A('2026-12-05', 81000, 40, { tanque_cheio: true, combustivel: 'alcool' })];
+  const r = autonomia({ leituras, abast, kmL: 7, capacidade: 49 });
+  assert.equal(r.litros, 29); // 49 − 200/10
 });
